@@ -142,7 +142,7 @@ body {
   flex-direction: column;
   bottom: 2rem;
   left: 2rem;
-  width: min(1477px, calc(100vw - 4rem));
+  width: min(1448px, calc(100vw - 4rem));
   gap: 8px;
 }
 
