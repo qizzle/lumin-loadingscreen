@@ -1,14 +1,14 @@
-/* --- Garry's Mod Loading Screen Callbacks --- */
+/* --- Garry's Mod Loading Screen Callbacks (ES5-compatible for CEF 86 + Awesomium) --- */
 (function initGModLoading() {
-  const progressbar = document.getElementById("progressbar");
-  const progressText = document.getElementById("progress");
-  const statusText = document.getElementById("status");
+  var progressbar = document.getElementById("progressbar");
+  var progressText = document.getElementById("progress");
+  var statusText = document.getElementById("status");
 
-  let filesTotal = 0;
-  let filesNeeded = 0;
-  let downloadedFiles = 0;
-  let currentPercent = 0;
-  let finished = false;
+  var filesTotal = 0;
+  var filesNeeded = 0;
+  var downloadedFiles = 0;
+  var currentPercent = 0;
+  var finished = false;
 
   function setStatus(text) {
     if (statusText && typeof text === "string" && text.trim()) {
@@ -17,38 +17,28 @@
   }
 
   function setProgress(percent) {
-    const clamped = Math.max(0, Math.min(100, percent));
+    var clamped = Math.max(0, Math.min(100, percent));
     if (clamped < currentPercent && !finished) return;
     currentPercent = clamped;
 
     if (progressbar) {
-      progressbar.style.width = `${currentPercent.toFixed(2)}%`;
+      progressbar.style.width = currentPercent.toFixed(2) + "%";
     }
     if (progressText) {
-      progressText.textContent = `${Math.ceil(currentPercent)}%`;
+      progressText.textContent = Math.ceil(currentPercent) + "%";
     }
   }
 
   function updateFileProgress() {
     if (finished || filesTotal <= 0) return;
-    const completed = Math.max(filesTotal - filesNeeded, downloadedFiles);
-    const ratio = Math.max(0, Math.min(1, completed / filesTotal));
+    var completed = Math.max(filesTotal - filesNeeded, downloadedFiles);
+    var ratio = Math.max(0, Math.min(1, completed / filesTotal));
     // Map file downloads across 5% -> 90%, leaving room for final Lua/client init
     setProgress(5 + ratio * 85);
   }
 
   // Expose callbacks on window so Garry's Mod can invoke them even when bundled
-  window.GameDetails = function GameDetails(
-    _servername,
-    _serverurl,
-    _mapname,
-    _maxplayers,
-    _steamid,
-    _gamemode,
-    _volume,
-    _language,
-    _gamemodeNice
-  ) {
+  window.GameDetails = function GameDetails() {
     if (!finished) {
       setProgress(5);
     }
@@ -74,7 +64,7 @@
     if (finished) return;
     downloadedFiles += 1;
     if (typeof fileName === "string" && fileName.trim()) {
-      setStatus(`Downloading ${fileName.trim()}`);
+      setStatus("Downloading " + fileName.trim());
     }
     if (filesTotal > 0) {
       updateFileProgress();
@@ -89,12 +79,12 @@
 
     if (finished) return;
 
-    const normalized = status.trim().toLowerCase();
+    var normalized = status.trim().toLowerCase();
 
     if (
-      normalized.includes("starting lua") ||
-      normalized.includes("lua started") ||
-      normalized.includes("fully connected")
+      normalized.indexOf("starting lua") !== -1 ||
+      normalized.indexOf("lua started") !== -1 ||
+      normalized.indexOf("fully connected") !== -1
     ) {
       finished = true;
       setProgress(100);
@@ -102,70 +92,87 @@
     }
 
     if (
-      normalized.includes("sending client info") ||
-      normalized.includes("client info sent")
+      normalized.indexOf("sending client info") !== -1 ||
+      normalized.indexOf("client info sent") !== -1
     ) {
       setProgress(92);
-    } else if (normalized.includes("workshop complete")) {
+    } else if (normalized.indexOf("workshop complete") !== -1) {
       setProgress(80);
     } else if (
-      normalized.includes("downloading") ||
-      normalized.includes("extracting")
+      normalized.indexOf("downloading") !== -1 ||
+      normalized.indexOf("extracting") !== -1
     ) {
       // Gently advance progress during Steam Workshop addon downloads when filesTotal isn't used
       if (filesTotal === 0) {
         setProgress(Math.min(78, Math.max(currentPercent + 2, 25)));
       }
     } else if (
-      normalized.includes("mounting addons") ||
-      normalized.includes("getting addons")
+      normalized.indexOf("mounting addons") !== -1 ||
+      normalized.indexOf("getting addons") !== -1
     ) {
       setProgress(45);
-    } else if (normalized.includes("retrieving server info")) {
+    } else if (normalized.indexOf("retrieving server info") !== -1) {
       setProgress(15);
     }
   };
 })();
 
+/* --- Responsive Diagonal Lumin Logo Background (ES5-compatible) --- */
 (function initLuminPattern() {
-  const layer = document.getElementById("lumin-pattern-layer");
+  var layer = document.getElementById("lumin-pattern-layer");
   if (!layer) return;
 
+  var plane = layer.parentElement;
+
   function getPatternMetrics() {
-    const styles = getComputedStyle(document.documentElement);
-    const logoWidth =
-      parseFloat(styles.getPropertyValue("--lumin-logo-width")) || 136;
-    const gapX = parseFloat(styles.getPropertyValue("--lumin-gap-x")) || 32;
-    const rowHeight =
-      parseFloat(styles.getPropertyValue("--lumin-row-height")) || 62;
+    var logoWidth = 136;
+    var gapX = 32;
+    var rowHeight = 62;
+
+    if (window.getComputedStyle) {
+      var styles = getComputedStyle(document.documentElement);
+      var cssLogoWidth = parseFloat(styles.getPropertyValue("--lumin-logo-width"));
+      var cssGapX = parseFloat(styles.getPropertyValue("--lumin-gap-x"));
+      var cssRowHeight = parseFloat(styles.getPropertyValue("--lumin-row-height"));
+      if (!isNaN(cssLogoWidth) && cssLogoWidth > 0) logoWidth = cssLogoWidth;
+      if (!isNaN(cssGapX) && cssGapX >= 0) gapX = cssGapX;
+      if (!isNaN(cssRowHeight) && cssRowHeight > 0) rowHeight = cssRowHeight;
+    }
+
     return {
       tileWidth: logoWidth + gapX,
-      rowHeight,
+      rowHeight: rowHeight,
     };
   }
 
-  let currentCols = 0;
-  let currentRows = 0;
-  let resizeFrame = null;
+  var currentCols = 0;
+  var currentRows = 0;
+  var resizeTimer = null;
 
   function buildPattern() {
-    const { tileWidth, rowHeight } = getPatternMetrics();
-    const planeSize = Math.max(window.innerWidth, window.innerHeight) * 1.8;
+    var metrics = getPatternMetrics();
+    var planeSize = Math.ceil(Math.max(window.innerWidth, window.innerHeight) * 1.8);
+
+    if (plane) {
+      plane.style.width = planeSize + "px";
+      plane.style.height = planeSize + "px";
+    }
+
     // Extra columns cover the left buffer, row stagger offset, and -1 tile drift
-    const cols = Math.ceil(planeSize / tileWidth) + 4;
-    const rows = Math.ceil(planeSize / rowHeight) + 2;
+    var cols = Math.ceil(planeSize / metrics.tileWidth) + 4;
+    var rows = Math.ceil(planeSize / metrics.rowHeight) + 2;
 
     if (cols === currentCols && rows === currentRows) return;
     currentCols = cols;
     currentRows = rows;
 
-    const fragment = document.createDocumentFragment();
-    for (let r = 0; r < rows; r++) {
-      const row = document.createElement("div");
+    var fragment = document.createDocumentFragment();
+    for (var r = 0; r < rows; r++) {
+      var row = document.createElement("div");
       row.className = r % 2 === 1 ? "lumin-row lumin-row--offset" : "lumin-row";
 
-      for (let c = 0; c < cols; c++) {
-        const tile = document.createElement("div");
+      for (var c = 0; c < cols; c++) {
+        var tile = document.createElement("div");
         tile.className = "lumin-tile";
         row.appendChild(tile);
       }
@@ -173,16 +180,17 @@
       fragment.appendChild(row);
     }
 
-    layer.replaceChildren(fragment);
+    layer.innerHTML = "";
+    layer.appendChild(fragment);
   }
 
   buildPattern();
 
-  window.addEventListener("resize", () => {
-    if (resizeFrame !== null) return;
-    resizeFrame = requestAnimationFrame(() => {
-      resizeFrame = null;
+  window.addEventListener("resize", function () {
+    if (resizeTimer !== null) return;
+    resizeTimer = setTimeout(function () {
+      resizeTimer = null;
       buildPattern();
-    });
+    }, 100);
   });
 })();
